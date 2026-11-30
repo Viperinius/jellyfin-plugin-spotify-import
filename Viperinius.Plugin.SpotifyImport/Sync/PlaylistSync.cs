@@ -397,10 +397,14 @@ namespace Viperinius.Plugin.SpotifyImport.Sync
             return true;
         }
 
-        private async Task<Playlist?> GetOrCreatePlaylistByName(string name, User user, bool shouldBePrivate, bool deleteExistingPlaylist)
+        protected async Task<Playlist?> GetOrCreatePlaylistByName(string name, User user, bool shouldBePrivate, bool deleteExistingPlaylist)
         {
+            // Jellyfin trims leading/trailing whitespace from playlist names on creation,
+            // so an untrimmed provider name would never match and a new playlist would be created on every sync.
+            name = name.Trim();
+
             var playlists = _playlistManager.GetPlaylists(user.Id);
-            var playlist = playlists.FirstOrDefault(p => p.Name == name);
+            var playlist = playlists.FirstOrDefault(p => p.Name?.Trim() == name);
 
             if (playlist != null && deleteExistingPlaylist)
             {

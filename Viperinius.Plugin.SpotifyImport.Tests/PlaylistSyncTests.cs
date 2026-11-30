@@ -39,6 +39,11 @@ namespace Viperinius.Plugin.SpotifyImport.Tests
         {
             return SaveMatchInCache(providerId, providerTrackInfo, jellyfinTrackId);
         }
+
+        public Task<MediaBrowser.Controller.Playlists.Playlist?> WrapGetOrCreatePlaylistByName(string name, Jellyfin.Database.Implementations.Entities.User user)
+        {
+            return GetOrCreatePlaylistByName(name, user, false, false);
+        }
     }
 
     public sealed class PlaylistSyncTests : IDisposable
@@ -659,6 +664,67 @@ namespace Viperinius.Plugin.SpotifyImport.Tests
 
             foundMatch = finder.FindTrack(correctProviderId, new ProviderTrackInfo());
             Assert.Null(foundMatch);
+        }
+
+        private PlaylistSyncWrapper CreatePlaylistLookupWrapper(
+            MediaBrowser.Controller.Playlists.IPlaylistManager plManagerMock,
+            MediaBrowser.Controller.Library.ILibraryManager libManagerMock,
+            DbRepository db)
+        {
+            return new PlaylistSyncWrapper(
+                Substitute.For<ILogger<PlaylistSync>>(),
+                plManagerMock,
+                libManagerMock,
+                Substitute.For<MediaBrowser.Controller.Library.IUserManager>(),
+                new List<ProviderPlaylistInfo>(),
+                new Dictionary<string, string>(),
+                new ManualMapStore(Substitute.For<ILogger<ManualMapStore>>()),
+                db);
+        }
+
+        [Theory]
+        [InlineData(" Leading space")]
+        [InlineData("Trailing space ")]
+        [InlineData("  Both sides   ")]
+        public async Task GetOrCreatePlaylistByName_IgnoresSurroundingWhitespace(string providerName)
+        {
+            var user = new Jellyfin.Database.Implementations.Entities.User("user", "provider", "reset");
+            var existing = new MediaBrowser.Controller.Playlists.Playlist
+            {
+                Id = Guid.NewGuid(),
+                Name = providerName.Trim(), // Jellyfin stores playlist names trimmed
+            };
+
+            var plManagerMock = Substitute.For<MediaBrowser.Controller.Playlists.IPlaylistManager>();
+            plManagerMock.GetPlaylists(user.Id).Returns(new[] { existing });
+            var libManagerMock = Substitute.For<MediaBrowser.Controller.Library.ILibraryManager>();
+            libManagerMock.GetItemById(existing.Id).Returns(existing);
+            using var db = new DbRepository(":memory:");
+            db.InitDb();
+            var wrapper = CreatePlaylistLookupWrapper(plManagerMock, libManagerMock, db);
+
+            var playlist = await wrapper.WrapGetOrCreatePlaylistByName(providerName, user);
+
+            Assert.Same(existing, playlist);
+            await plManagerMock.DidNotReceiveWithAnyArgs().CreatePlaylist(default!);
+        }
+
+        [Fact]
+        public async Task GetOrCreatePlaylistByName_CreatesWithTrimmedName()
+        {
+            var user = new Jellyfin.Database.Implementations.Entities.User("user", "provider", "reset");
+            var plManagerMock = Substitute.For<MediaBrowser.Controller.Playlists.IPlaylistManager>();
+            plManagerMock.GetPlaylists(user.Id).Returns(Array.Empty<MediaBrowser.Controller.Playlists.Playlist>());
+            plManagerMock
+                .CreatePlaylist(Arg.Any<MediaBrowser.Model.Playlists.PlaylistCreationRequest>())
+                .Returns(new MediaBrowser.Model.Playlists.PlaylistCreationResult(string.Empty));
+            using var db = new DbRepository(":memory:");
+            db.InitDb();
+            var wrapper = CreatePlaylistLookupWrapper(plManagerMock, Substitute.For<MediaBrowser.Controller.Library.ILibraryManager>(), db);
+
+            await wrapper.WrapGetOrCreatePlaylistByName("  New playlist ", user);
+
+            await plManagerMock.Received(1).CreatePlaylist(Arg.Is<MediaBrowser.Model.Playlists.PlaylistCreationRequest>(r => r.Name == "New playlist"));
         }
     }
 }
