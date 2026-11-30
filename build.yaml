@@ -2,7 +2,7 @@
 name: "Spotify Import"
 guid: "F03D0ADB-289F-4986-BD6F-2468025249B3"
 imageUrl: "https://github.com/Viperinius/jellyfin-plugin-spotify-import/raw/master/viperinius-plugin-spotifyimport.png"
-version: "1.18.1.0"
+version: "1.18.2.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 overview: "This plugin imports playlists from Spotify."
@@ -28,6 +28,12 @@ artifacts:
 #- "MetaBrainz.MusicBrainz.dll"  #
 changelog: |2-
   # Changelog
+
+  ## [1.18.2.0] - 2026-11-30
+
+  ### Fixed
+
+  - Fix creation of duplicate playlists if the Spotify name has any surrounding whitespace (see #76)
 
   ## [1.18.1.0] - 2026-11-14
 
