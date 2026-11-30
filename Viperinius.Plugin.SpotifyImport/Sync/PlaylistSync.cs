@@ -112,6 +112,9 @@ namespace Viperinius.Plugin.SpotifyImport.Sync
                     jfPlaylistName = providerPlaylist.Name;
                 }
 
+                // clean up any surrounding whitespace, otherwise the configured name will not match the actual playlist created by Jellyfin on further sync runs
+                jfPlaylistName = jfPlaylistName.Trim();
+
                 var playlist = await GetOrCreatePlaylistByName(jfPlaylistName, user, targetConfig.IsPrivate, targetConfig.RecreateFromScratch).ConfigureAwait(false);
 
                 if (playlist == null)
@@ -400,7 +403,7 @@ namespace Viperinius.Plugin.SpotifyImport.Sync
         private async Task<Playlist?> GetOrCreatePlaylistByName(string name, User user, bool shouldBePrivate, bool deleteExistingPlaylist)
         {
             var playlists = _playlistManager.GetPlaylists(user.Id);
-            var playlist = playlists.FirstOrDefault(p => p.Name == name);
+            var playlist = playlists.FirstOrDefault(p => p.Name.Trim() == name.Trim());
 
             if (playlist != null && deleteExistingPlaylist)
             {
